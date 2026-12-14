@@ -1,5 +1,6 @@
 # Build stage
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# Pinned for reproducibility; SDK layers are not part of the pushed image.
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS build
 WORKDIR /src
 
 # Copy project files
@@ -22,7 +23,9 @@ RUN dotnet publish Ngino.Client.csproj -c Release -o /app/publish --no-restore
 FROM docker:cli AS docker-cli
 
 # Runtime stage
-FROM mcr.microsoft.com/dotnet/runtime:10.0 AS final
+# Pinned to 10.0.16: fixes CVE-2026-111497 (Brotli, fixed in 10.0.14),
+# CVE-2026-128145 (JSON/CBOR DoS) and CVE-2026-136581 (Identity DoS, fixed in 10.0.16).
+FROM mcr.microsoft.com/dotnet/runtime:10.0.16 AS final
 WORKDIR /app
 
 # Copy the docker CLI so the client can manage llama.cpp containers.

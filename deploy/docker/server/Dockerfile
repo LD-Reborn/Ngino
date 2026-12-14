@@ -1,5 +1,6 @@
 # Build stage
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# Pinned for reproducibility; SDK layers are not part of the pushed image.
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS build
 WORKDIR /src
 
 # Copy project files
@@ -18,14 +19,16 @@ WORKDIR /src/src/Ngino.Server
 RUN dotnet publish Ngino.Server.csproj -c Release -o /app/publish --no-restore
 
 # Runtime stage
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+# Pinned to 10.0.16: fixes CVE-2026-111497 (Brotli, fixed in 10.0.14),
+# CVE-2026-128145 (JSON/CBOR DoS) and CVE-2026-136581 (Identity DoS, fixed in 10.0.16).
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16 AS final
 WORKDIR /app
 
-# Install dependencies (SQLite, MySQL for Elmah)
-RUN apt-get update && apt-get install -y \
-    libsqlite3-dev \
-    libmysqlclient-dev \
-    && rm -rf /var/lib/apt/lists/*
+# No native database packages needed:
+# - Microsoft.Data.Sqlite ships its own bundled libe_sqlite3.so (SQLitePCLRaw.bundle_e_sqlite3)
+# - ElmahCore.MySql uses MySql.Data, a fully managed ADO.NET connector
+# The former libsqlite3-dev/libmysqlclient-dev installs only pulled in
+# linux-libc-dev via libc6-dev (CVE-2026-53362/-53266/-52910/-98432).
 
 # Create data directory for SQLite databases
 RUN mkdir -p /app/App_Data
